@@ -1,0 +1,6 @@
+[
+  { "name": "1-title.png", "query": "?shot=title" },
+  { "name": "2-village.png", "query": "?shot=village" },
+  { "name": "3-lake.png", "query": "?shot=lake" },
+  { "name": "4-ruins.png", "query": "?shot=ruins" }
+]
