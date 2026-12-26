@@ -30,7 +30,8 @@ const state = {
     x: 920, y: 2860, dir: 1, faceAngle: -Math.PI / 2, aim: 0,
     hp: 100, maxHp: 100, stamina: 100, mode: 'foot',
     moving: false, walk: 0, slash: 0, slashCd: 0, hurtCd: 0,
-    shards: 0, herbs: 0,
+    shards: 0, herbs: 0, fireflies: 0,
+    flareT: 0, flareCd: 0, dashT: 0, dashCd: 0, dashVx: 0, dashVy: 0,
   },
   cam: { x: 0, y: 0 },
   mouse: input.mouse,
@@ -143,6 +144,8 @@ function interactTarget() {
   }
   for (const b of world.beacons)
     if (!b.lit && dist(p.x, p.y, b.x, b.y) < 105) return { kind: 'beacon', beacon: b, label: `E — Light the ${b.name}` };
+  for (const s of world.shrines)
+    if (dist(p.x, p.y, s.x, s.y) < 95) return { kind: 'shrine', shrine: s, label: `E — Pray at the ${s.name}` };
   if (dist(p.x, p.y, world.horse.x, world.horse.y) < 105) return { kind: 'mount', label: 'E — Ride Bramble the horse' };
   if (dist(p.x, p.y, world.boat.x, world.boat.y) < 130) return { kind: 'board', label: 'E — Board the Bell Boat' };
   for (const n of world.npcs)
@@ -170,6 +173,12 @@ function doInteract(target) {
       state.flags.won = true;
       setTimeout(() => { if (state.screen === 'play') state.screen = 'win'; }, 900);
     }
+  } else if (target.kind === 'shrine') {
+    p.hp = p.maxHp; p.stamina = 100; p.flareCd = 0; p.dashCd = 0;
+    burst(target.shrine.x, target.shrine.y - 70, '#ffe6a3', 38, 170);
+    burst(p.x, p.y - 50, '#a8e063', 20, 110);
+    toast(`⛩ ${target.shrine.name}: health, stamina and skills restored.`);
+    sfx.beacon();
   } else if (target.kind === 'npc') {
     const n = target.npc;
     state.dialogue = DIALOGUE[n.role]();
@@ -304,6 +313,70 @@ function update(dt) {
     }
   }
 
+  // Skills: F = Lantern Flare (AoE light burst), Q = Ember Dash.
+  p.flareCd -= dt; p.dashCd -= dt;
+  if (p.flareT > 0) p.flareT -= dt;
+  if (input.takePressed('f') && p.flareCd <= 0 && p.mode !== 'boat' && !state.dialogue) {
+    p.flareT = 0.55; p.flareCd = 6;
+    burst(p.x, p.y - 44, '#ffd98a', 52, 300);
+    burst(p.x, p.y - 44, '#ff9d3c', 30, 200);
+    sfx.beacon();
+    let hitAny = false;
+    for (const w of world.wisps) {
+      if (!w.alive) continue;
+      const d = dist(p.x, p.y - 30, w.x, w.y - 26);
+      if (d < 235) {
+        hitAny = true;
+        w.hp -= 2; w.hurt = 0.5;
+        const ang = Math.atan2(w.y - p.y, w.x - p.x);
+        w.x += Math.cos(ang) * 95; w.y += Math.sin(ang) * 95;
+        burst(w.x, w.y - 30, '#ffe6a3', 20, 190);
+        if (w.hp <= 0) {
+          w.alive = false; state.kills++;
+          burst(w.x, w.y - 30, '#ffd98a', 40, 220);
+          toast(w.boss ? '✨ The Ruin Warden dissolves into sparks!' : '✨ Shadow wisp banished by the flare!');
+        }
+      }
+    }
+    if (!hitAny) toast('🕯 Lantern flare! Wisps within the light take damage.');
+  }
+  if (input.takePressed('q') && p.dashCd <= 0 && p.mode === 'foot' && !state.dialogue) {
+    const ang = (mx || my) ? Math.atan2(my, mx) : p.aim;
+    p.dashVx = Math.cos(ang) * 980; p.dashVy = Math.sin(ang) * 980;
+    p.dashT = 0.22; p.dashCd = 2.4;
+    sfx.swing();
+  }
+  if (p.dashT > 0) {
+    p.dashT -= dt;
+    const nx = p.x + p.dashVx * dt, ny = p.y + p.dashVy * dt;
+    if (!inLake(nx, p.y) && !collides(world, nx, p.y, 16)) p.x = nx;
+    if (!inLake(p.x, ny) && !collides(world, p.x, ny, 16)) p.y = ny;
+    burst(p.x, p.y - 26, '#ffb84a', 3, 60);
+  }
+
+  // Wildlife grazes, hops and flees the keeper; birds circle overhead.
+  for (const a of world.animals) {
+    const d = dist(a.x, a.y, p.x, p.y);
+    if (a.kind !== 'bird' && d < 170) {
+      a.tx = a.x + (a.x - p.x) * 2.2; a.ty = a.y + (a.y - p.y) * 2.2;
+      a.wait = 0;
+    }
+    a.wait -= dt;
+    const td = dist(a.x, a.y, a.tx, a.ty);
+    a.moving = td > 8;
+    if (a.moving) {
+      const sp = (a.kind === 'deer' ? 150 : a.kind === 'bird' ? 120 : 190) * dt;
+      a.dir = a.tx >= a.x ? 1 : -1;
+      a.x = clamp(a.x + ((a.tx - a.x) / td) * sp, 80, WORLD.w - 80);
+      a.y = clamp(a.y + ((a.ty - a.y) / td) * sp, 80, WORLD.h - 80);
+      if (a.kind !== 'bird' && inLake(a.x, a.y)) { a.tx = a.home[0]; a.ty = a.home[1]; }
+    } else if (a.wait <= 0) {
+      a.tx = clamp(a.home[0] + (Math.random() - 0.5) * 520, 80, WORLD.w - 80);
+      a.ty = clamp(a.home[1] + (Math.random() - 0.5) * 380, 80, WORLD.h - 80);
+      a.wait = 2 + Math.random() * 5;
+    }
+  }
+
   // Wisps drift toward the keeper when close, and sting on contact.
   for (const w of state.frozen ? [] : world.wisps) {
     if (!w.alive) continue;
@@ -348,6 +421,16 @@ function update(dt) {
     }
   }
 
+  for (const f of world.fireflies) {
+    if (!f.taken && dist(p.x, p.y, f.x, f.y) < 62) {
+      f.taken = true; p.fireflies++;
+      p.flareCd = 0;
+      burst(f.x, f.y - 30, '#ffe98a', 26, 140);
+      toast(`✨ Firefly gathered (${p.fireflies}/${world.fireflies.length}) — Lantern Flare recharged!`);
+      sfx.pickup();
+    }
+  }
+
   const target = state.dialogue ? null : interactTarget();
   state.prompt = target ? target.label : '';
   if (target && input.takePressed('e')) doInteract(target);
@@ -378,7 +461,7 @@ function startGame() {
 }
 
 function handleScreenInput() {
-  const clicked = input.takeClick();
+  const clicked = state.screen === 'play' ? false : input.takeClick(); // play clicks are strikes
   const enter = input.takePressed('enter');
   if (state.screen === 'title') {
     const b = state.startButton;
@@ -401,20 +484,20 @@ function stageShot(name) {
     state.cam.x = clamp(x - view.w / 2, 0, WORLD.w - view.w);
     state.cam.y = clamp(y - view.h / 2, 0, WORLD.h - view.h);
   };
-  if (name === 'title') { place(1500, 2500, 0.72); state.screen = 'title'; }
+  if (name === 'title') { place(1380, 2620, 0.72); state.screen = 'title'; }
   if (name === 'village') {
-    place(920, 2880, 0.36); state.screen = 'play'; state.flags.elderMet = true;
+    place(990, 2920, 0.36); state.screen = 'play'; state.flags.elderMet = true;
     world.beacons[0].lit = true; p.shards = 3; p.herbs = 1;
     state.dialogue = { name: 'Elder Maren', text: 'Keeper, the five beacons went dark in the storm. Relight them all — and take this parcel to Miller June.' };
   }
   if (name === 'lake') {
-    place(2380, 2380, 0.78); state.screen = 'play'; state.flags.elderMet = true;
+    place(2330, 2430, 0.78); state.screen = 'play'; state.flags.elderMet = true;
     p.mode = 'boat'; p.dir = 1; world.beacons[0].lit = true; p.shards = 5;
     state.toast = '⛵ Sailing to Bell Isle at dusk'; state.toastT = 99;
   }
   if (name === 'ruins') {
-    place(3780, 1160, 0.62); state.screen = 'play'; state.flags.elderMet = true;
-    p.mode = 'horse'; p.dir = 1; p.slash = 0.22; p.aim = -0.4;
+    place(3720, 1180, 0.62); state.screen = 'play'; state.flags.elderMet = true;
+    p.mode = 'horse'; p.dir = 1; p.slash = 0.22; p.aim = -0.4; p.flareT = 0.22;
     world.beacons[0].lit = true; world.beacons[1].lit = true; p.shards = 7;
     state.toast = '🔥 Two beacons lit — the Ember Ruins ahead'; state.toastT = 99;
   }
