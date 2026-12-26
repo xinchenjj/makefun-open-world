@@ -1,5 +1,9 @@
 # Emberfall Vale
 
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/xinchenjj/makefun-open-world/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/xinchenjj/makefun-open-world/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+
 A complete, original open-world game for the desktop browser. You are the
 lantern-keeper of Emberfall Vale: a storm has snuffed the five beacons that
 light the roads home, and shadow wisps have moved into the dark. Cross one
@@ -25,7 +29,9 @@ node serve.ts          # then open http://localhost:8080
 | Shift | Sprint / gallop (uses stamina) |
 | Mouse | Aim |
 | Click / Space | Swing the lantern staff |
-| E | Talk, light a beacon, mount the horse, board / leave the boat |
+| F | Lantern flare — burst of light that damages nearby wisps (6s cooldown) |
+| Q | Ember dash — quick burst of speed on foot |
+| E | Talk, light a beacon, pray at a wayshrine, mount the horse, board / leave the boat |
 | M | Full map with landmarks, beacons and your route |
 | H / Esc | Help |
 | N | Sound on/off |
@@ -52,7 +58,8 @@ dawn, dusk, night stars and fireflies; rain showers pass through.
   tougher boss. Aimed staff swings, knockback, health and stamina.
 - **Vehicles:** ride Bramble the horse on land; sail the Bell Boat across
   the lake to Bell Isle (the island beacon cannot be reached on foot).
-- **Collectibles:** 12 ember shards hidden off the roads, healing herbs.
+- **Collectibles:** 12 ember shards hidden off the roads, healing herbs, and fireflies at dusk places — gathering them recharges the lantern flare instantly.
+- **Wayshrines & wildlife:** three wayshrines restore health/stamina and charge the flare; deer, rabbits and birds roam the vale. Dynamic lantern light casts real-time shadows, with water reflections and volumetric light shafts.
 - **Win state:** light all five beacons for the ending card (time, shards,
   wisps banished), then keep exploring.
 
